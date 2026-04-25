@@ -13,7 +13,7 @@ import state.{
   type Model, type Stats, type Sidebar,
   Write, Preview, Classic, Blueprint, Midnight, Sepia, Paper, Terminal, Warmth,
   Ocean, Forest, FlexokiLight, FlexokiDark, AppleMusic, Spotify,
-  NoFocus as NoFocusMode, FocusLine, FocusParagraph, FocusSentence,
+  NoFocus, FocusLine, FocusParagraph, FocusSentence,
 }
 
 pub fn view(model: Model) -> String {
@@ -25,7 +25,7 @@ pub fn view(model: Model) -> String {
     FocusLine -> " focus-line"
     FocusParagraph -> " focus-paragraph"
     FocusSentence -> " focus-sentence"
-    NoFocusMode -> ""
+    NoFocus -> ""
   }
 
   "<div class='app" <> focus_cls <> "'>"
@@ -59,7 +59,7 @@ pub fn view(model: Model) -> String {
   <> pill("Strikethrough", "strikethrough", False)
   <> pill("Clean", "clean", False)
   <> pill("Sample", "sample", False)
-  <> pill("Focus", "focus", model.focus_mode != NoFocusMode)
+  <> pill("Focus", "focus", model.focus_mode != NoFocus)
   <> pill("A−", "font-minus", False)
   <> pill(int.to_string(model.font_size_offset), "font-reset", model.font_size_offset == 0)
   <> pill("A+", "font-plus", False)
