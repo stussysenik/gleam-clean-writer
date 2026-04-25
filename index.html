@@ -87,6 +87,31 @@
   .pill:hover{opacity:1;background:rgba(128,128,128,.1)}
   .pill.active{opacity:1;background:var(--fg);color:var(--bg)}
 
+  /* Preview syntax highlighting */
+  .preview s{text-decoration:line-through;opacity:.6;color:var(--strikethrough)}
+  .preview .hl-noun{color:#d97706;font-weight:600}
+  .preview .hl-verb{color:#2563eb;font-weight:600}
+  .preview .hl-adj{color:#059669;font-weight:600}
+  .preview .hl-adv{color:#7c3aed;font-weight:600}
+  .preview .hl-prep{color:#6b7280}
+  .preview .hl-conj{color:#6b7280}
+  .preview .hl-art{color:#9ca3af}
+  .preview .hl-url{color:var(--accent);text-decoration:underline}
+  .preview .hl-num{color:#dc2626;font-weight:600}
+  .preview .hl-tag{color:#db2777;font-weight:600}
+
+  /* Panel token category colors */
+  .token-title.noun{color:#d97706}
+  .token-title.verb{color:#2563eb}
+  .token-title.adj{color:#059669}
+  .token-title.adv{color:#7c3aed}
+  .token-title.prep{color:#6b7280}
+  .token-title.conj{color:#6b7280}
+  .token-title.art{color:#9ca3af}
+  .token-title.url{color:var(--accent)}
+  .token-title.num{color:#dc2626}
+  .token-title.tag{color:#db2777}
+
   /* Noise texture overlay */
   .app::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.15;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.15'/%3E%3C/svg%3E")}
 
@@ -199,7 +224,7 @@ function handle_action(a) {
   else if (a === "clean") model = update(model, new CleanStrikethroughs());
   else if (a === "delete") model = update(model, new DeleteAll());
   else if (a === "sample") model = update(model, new LoadSample());
-  else if (a === "focus") model = update(model, new CycleFocusMode());
+  else if (a === "focus") { model = update(model, new CycleFocusMode()); }
   else if (a === "toggle-sidebar") model = update(model, new ToggleSidebar());
   else if (a === "font-minus") model = update(model, new ChangeFontSize(-2));
   else if (a === "font-plus") model = update(model, new ChangeFontSize(2));

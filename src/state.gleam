@@ -7,6 +7,7 @@ import gleam/string
 import gleam/list
 import gleam/int
 import gleam/option.{type Option} as opt
+import syntax.{type SyntaxData}
 
 // -- MODEL ---------------------------------------------------
 pub type Model {
@@ -15,6 +16,7 @@ pub type Model {
     mode: Mode,
     theme: Theme,
     stats: Stats,
+    syntax: SyntaxData,
     selection: Selection,
     sidebar: Sidebar,
     focus_mode: FocusMode,
@@ -29,10 +31,10 @@ pub type Theme {
   FlexokiLight FlexokiDark AppleMusic Spotify
 }
 
-pub type FocusMode { None FocusLine FocusParagraph FocusSentence }
+pub type FocusMode { NoFocus FocusLine FocusParagraph FocusSentence }
 
 pub type Stats {
-  Stats(words: Int, chars: Int, lines: Int, urls: List(String), numbers: List(String), hashtags: List(String))
+  Stats(words: Int, chars: Int, lines: Int)
 }
 
 pub type Selection {
@@ -42,8 +44,6 @@ pub type Selection {
 pub type Sidebar {
   Sidebar(open: Bool, active_doc: Option(String))
 }
-
-// Option type from gleam/option module
 
 // -- MSG -----------------------------------------------------
 pub type Msg {
@@ -66,31 +66,37 @@ pub fn init() -> Model {
     text: "",
     mode: Write,
     theme: Classic,
-    stats: zero_stats(),
+    stats: Stats(words: 0, chars: 0, lines: 1),
+    syntax: syntax.analyze_tokens(""),
     selection: Selection(start: 0, end: 0, text: ""),
     sidebar: Sidebar(open: False, active_doc: opt.None),
-    focus_mode: None,
+    focus_mode: NoFocus,
     font_size_offset: 0,
   )
-}
-
-fn zero_stats() -> Stats {
-  Stats(words: 0, chars: 0, lines: 1, urls: [], numbers: [], hashtags: [])
 }
 
 // -- UPDATE --------------------------------------------------
 pub fn update(model: Model, msg: Msg) -> Model {
   case msg {
     Type(t) -> case string.starts_with(t, model.text) {
-      True -> Model(..model, text: t, stats: analyze(t))
+      True -> {
+        let stats = analyze_stats(t)
+        Model(..model, text: t, stats: stats, syntax: syntax.analyze_tokens(t))
+      }
       False -> model
     }
     SetMode(m) -> Model(..model, mode: m)
     SetTheme(th) -> Model(..model, theme: th)
     Strikethrough -> Model(..model, text: apply_strikethrough(model.text, model.selection))
-    CleanStrikethroughs -> Model(..model, text: remove_strikethroughs(model.text), stats: analyze(remove_strikethroughs(model.text)))
-    DeleteAll -> Model(..model, text: "", stats: zero_stats())
-    LoadSample -> { let s = sample_text() Model(..model, text: s, stats: analyze(s)) }
+    CleanStrikethroughs -> {
+      let cleaned = remove_strikethroughs(model.text)
+      Model(..model, text: cleaned, stats: analyze_stats(cleaned), syntax: syntax.analyze_tokens(cleaned))
+    }
+    DeleteAll -> Model(..model, text: "", stats: Stats(words: 0, chars: 0, lines: 1), syntax: syntax.analyze_tokens(""))
+    LoadSample -> {
+      let s = sample_text()
+      Model(..model, text: s, stats: analyze_stats(s), syntax: syntax.analyze_tokens(s))
+    }
     ToggleSidebar -> Model(..model, sidebar: Sidebar(..model.sidebar, open: !model.sidebar.open))
     CycleFocusMode -> Model(..model, focus_mode: next_focus(model.focus_mode))
     ChangeFontSize(delta) -> Model(..model, font_size_offset: int.clamp(model.font_size_offset + delta, -6, 12))
@@ -99,18 +105,10 @@ pub fn update(model: Model, msg: Msg) -> Model {
 }
 
 // -- ANALYSIS ------------------------------------------------
-fn analyze(text: String) -> Stats {
+fn analyze_stats(text: String) -> Stats {
   let lines = case text { "" -> 1 _ -> list.length(string.split(text, "\n")) }
   let words = string.split(text, " ") |> list.filter(fn(w) { w != "" }) |> list.length
-  let toks = string.split(text, " ")
-  Stats(
-    words: words,
-    chars: string.length(text),
-    lines: lines,
-    urls: list.filter(toks, fn(w) { string.starts_with(w, "http://") || string.starts_with(w, "https://") }),
-    numbers: list.filter(toks, fn(w) { case int.parse(w) { Ok(_) -> True Error(_) -> False } }),
-    hashtags: list.filter(toks, fn(w) { string.starts_with(w, "#") }),
-  )
+  Stats(words: words, chars: string.length(text), lines: lines)
 }
 
 // -- SELECTION / STRIKETHROUGH -------------------------------
@@ -121,7 +119,6 @@ fn apply_strikethrough(text: String, sel: Selection) -> String {
 }
 
 fn remove_strikethroughs(text: String) -> String {
-  // Remove all ~~...~~ blocks
   case string.split(text, "~~") {
     [] -> text
     parts -> remove_pairs(parts, "")
@@ -138,7 +135,7 @@ fn remove_pairs(parts: List(String), acc: String) -> String {
 
 // -- FOCUS MODE CYCLING --------------------------------------
 fn next_focus(f: FocusMode) -> FocusMode {
-  case f { None -> FocusLine FocusLine -> FocusParagraph FocusParagraph -> FocusSentence FocusSentence -> None }
+  case f { NoFocus -> FocusLine FocusLine -> FocusParagraph FocusParagraph -> FocusSentence FocusSentence -> NoFocus }
 }
 
 // -- SAMPLE TEXT ---------------------------------------------

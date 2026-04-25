@@ -2,36 +2,35 @@
 // VIEW — Pure Function: Model → HTML String
 // Mirrors original clean-writer: sidebar, bookmark, toolbar,
 // theme dots, centered editor, right-side analysis panel.
+// Preview mode renders syntax-highlighted words + strikethrough.
 // ============================================================
 
 import gleam/string
 import gleam/list
 import gleam/int
+import syntax.{type SyntaxData}
 import state.{
-  type Model, type Theme, type Stats, type Sidebar,
+  type Model, type Stats, type Sidebar,
   Write, Preview, Classic, Blueprint, Midnight, Sepia, Paper, Terminal, Warmth,
   Ocean, Forest, FlexokiLight, FlexokiDark, AppleMusic, Spotify,
-  None, FocusLine, FocusParagraph, FocusSentence,
+  NoFocus as NoFocusMode, FocusLine, FocusParagraph, FocusSentence,
 }
 
 pub fn view(model: Model) -> String {
   let editor = case model.mode {
     Write -> "<textarea id='editor' class='editor' spellcheck='false'>" <> escape(model.text) <> "</textarea>"
-    Preview -> "<div class='preview'>" <> markdown_to_html(model.text) <> "</div>"
+    Preview -> "<div class='preview'>" <> render_preview(model.text, model.syntax) <> "</div>"
   }
   let focus_cls = case model.focus_mode {
     FocusLine -> " focus-line"
     FocusParagraph -> " focus-paragraph"
     FocusSentence -> " focus-sentence"
-    None -> ""
+    NoFocusMode -> ""
   }
 
   "<div class='app" <> focus_cls <> "'>"
-  // Sidebar (overlay when open)
-  <> sidebar_html(model.sidebar, model.theme)
-  // Bookmark trigger
-  <> bookmark_html(model.sidebar.open, model.theme)
-  // Top bar with theme dots
+  <> sidebar_html(model.sidebar)
+  <> bookmark_html(model.sidebar.open)
   <> "<div class='top-bar'>"
   <> "<div class='theme-dots'>"
   <> dot("classic", "#F15060", model.theme == Classic)
@@ -49,13 +48,10 @@ pub fn view(model: Model) -> String {
   <> dot("spotify", "#1DB954", model.theme == Spotify)
   <> "</div>"
   <> "</div>"
-  // Main editor area
   <> "<main class='main-area'>"
   <> "<div class='editor-container'>" <> editor <> "</div>"
   <> "</main>"
-  // Right-side syntax panel
-  <> "<div class='syntax-panel'>" <> stats_view(model.stats) <> "</div>"
-  // Bottom toolbar
+  <> "<div class='syntax-panel'>" <> stats_view(model.stats, model.syntax) <> "</div>"
   <> "<footer class='bottom-bar'>"
   <> "<div class='actions'>"
   <> pill("Write", "mode-write", model.mode == Write)
@@ -63,7 +59,7 @@ pub fn view(model: Model) -> String {
   <> pill("Strikethrough", "strikethrough", False)
   <> pill("Clean", "clean", False)
   <> pill("Sample", "sample", False)
-  <> pill("Focus", "focus", model.focus_mode != None)
+  <> pill("Focus", "focus", model.focus_mode != NoFocusMode)
   <> pill("A−", "font-minus", False)
   <> pill(int.to_string(model.font_size_offset), "font-reset", model.font_size_offset == 0)
   <> pill("A+", "font-plus", False)
@@ -84,7 +80,7 @@ fn pill(label: String, action: String, active: Bool) -> String {
   "<button class='" <> cls <> "' data-action='" <> action <> "'>" <> label <> "</button>"
 }
 
-fn sidebar_html(sb: Sidebar, _theme: Theme) -> String {
+fn sidebar_html(sb: Sidebar) -> String {
   let display = case sb.open { True -> "block" False -> "none" }
   "<div class='sidebar-overlay' data-action='close-sidebar' style='display:" <> display <> "'>"
   <> "<div class='sidebar' data-stop-propagation>"
@@ -99,27 +95,34 @@ fn sidebar_html(sb: Sidebar, _theme: Theme) -> String {
   <> "</div>"
 }
 
-fn bookmark_html(open: Bool, _theme: Theme) -> String {
+fn bookmark_html(open: Bool) -> String {
   case open {
     True -> ""
     False -> "<button class='bookmark' data-action='toggle-sidebar' aria-label='Open documents sidebar'></button>"
   }
 }
 
-fn stats_view(s: Stats) -> String {
+fn stats_view(s: Stats, data: SyntaxData) -> String {
   "<div class='panel-head'>Analysis</div>"
   <> "<div class='stat-row'><span>Words</span><span>" <> int.to_string(s.words) <> "</span></div>"
   <> "<div class='stat-row'><span>Chars</span><span>" <> int.to_string(s.chars) <> "</span></div>"
   <> "<div class='stat-row'><span>Lines</span><span>" <> int.to_string(s.lines) <> "</span></div>"
-  <> token_block("URLs", s.urls)
-  <> token_block("Numbers", s.numbers)
-  <> token_block("Hashtags", s.hashtags)
+  <> token_block("Nouns", data.nouns, "noun")
+  <> token_block("Verbs", data.verbs, "verb")
+  <> token_block("Adjectives", data.adjectives, "adj")
+  <> token_block("Adverbs", data.adverbs, "adv")
+  <> token_block("Prepositions", data.prepositions, "prep")
+  <> token_block("Conjunctions", data.conjunctions, "conj")
+  <> token_block("Articles", data.articles, "art")
+  <> token_block("URLs", data.urls, "url")
+  <> token_block("Numbers", data.numbers, "num")
+  <> token_block("Hashtags", data.hashtags, "tag")
 }
 
-fn token_block(title: String, items: List(String)) -> String {
+fn token_block(title: String, items: List(String), cls: String) -> String {
   case items {
     [] -> ""
-    _ -> "<div class='token-block'><div class='token-title'>" <> title <> "</div>" <> string.join(items, ", ") <> "</div>"
+    _ -> "<div class='token-block'><div class='token-title " <> cls <> "'>" <> title <> "</div>" <> string.join(items, ", ") <> "</div>"
   }
 }
 
@@ -127,19 +130,87 @@ fn escape(s: String) -> String {
   s |> string.replace("&", "&amp;") |> string.replace("<", "&lt;") |> string.replace(">", "&gt;")
 }
 
-fn markdown_to_html(md: String) -> String {
-  string.split(md, "\n")
-  |> list.map(fn(line) {
-    case string.starts_with(line, "# ") {
-      True -> "<h1>" <> escape(string.drop_start(line, 2)) <> "</h1>"
-      False -> case string.starts_with(line, "## ") {
-        True -> "<h2>" <> escape(string.drop_start(line, 3)) <> "</h2>"
-        False -> case string.starts_with(line, "### ") {
-          True -> "<h3>" <> escape(string.drop_start(line, 4)) <> "</h3>"
-          False -> "<p>" <> escape(line) <> "</p>"
+// -- PREVIEW RENDERING with syntax highlighting ---------------
+
+fn render_preview(text: String, data: SyntaxData) -> String {
+  // Split by lines, then render each line with markdown + syntax highlighting
+  string.split(text, "\n")
+  |> list.map(fn(line) { render_line(line, data) })
+  |> string.join("")
+}
+
+fn render_line(line: String, data: SyntaxData) -> String {
+  // Check markdown headings
+  case string.starts_with(line, "# ") {
+    True -> "<h1>" <> render_inline(string.drop_start(line, 2), data) <> "</h1>"
+    False -> case string.starts_with(line, "## ") {
+      True -> "<h2>" <> render_inline(string.drop_start(line, 3), data) <> "</h2>"
+      False -> case string.starts_with(line, "### ") {
+        True -> "<h3>" <> render_inline(string.drop_start(line, 4), data) <> "</h3>"
+        False -> case line {
+          "" -> "<br>"
+          _ -> "<p>" <> render_inline(line, data) <> "</p>"
         }
       }
     }
+  }
+}
+
+fn render_inline(text: String, data: SyntaxData) -> String {
+  // Render strikethrough ~~...~~ and syntax-highlight words
+  // First handle strikethrough blocks
+  let parts = string.split(text, "~~")
+  parts
+  |> list.index_map(fn(part, idx) {
+    case idx % 2 == 1 {
+      True -> "<s>" <> escape(part) <> "</s>"
+      False -> highlight_words(part, data)
+    }
   })
   |> string.join("")
+}
+
+fn highlight_words(text: String, data: SyntaxData) -> String {
+  // Simple word-by-word highlighting
+  let all_toks = list.flatten([
+    data.nouns, data.verbs, data.adjectives, data.adverbs,
+    data.prepositions, data.conjunctions, data.articles,
+    data.urls, data.numbers, data.hashtags,
+  ])
+
+  // Process word by word (naive split on spaces)
+  string.split(text, " ")
+  |> list.map(fn(word) {
+    let clean = string.lowercase(strip_punctuation(word))
+    case list.contains(all_toks, clean) || list.contains(all_toks, word) {
+      True -> {
+        let cls = category_class(word, clean, data)
+        "<span class='" <> cls <> "'>" <> escape(word) <> "</span>"
+      }
+      False -> escape(word)
+    }
+  })
+  |> string.join(" ")
+}
+
+fn strip_punctuation(word: String) -> String {
+  word
+  |> string.replace(".", "") |> string.replace(",", "") |> string.replace("!", "")
+  |> string.replace("?", "") |> string.replace("\"", "") |> string.replace("'", "")
+  |> string.replace("(", "") |> string.replace(")", "")
+}
+
+fn category_class(word: String, clean: String, data: SyntaxData) -> String {
+  case list.contains(data.nouns, word) || list.contains(data.nouns, clean) { True -> "hl-noun" False ->
+  case list.contains(data.verbs, word) || list.contains(data.verbs, clean) { True -> "hl-verb" False ->
+  case list.contains(data.adjectives, word) || list.contains(data.adjectives, clean) { True -> "hl-adj" False ->
+  case list.contains(data.adverbs, word) || list.contains(data.adverbs, clean) { True -> "hl-adv" False ->
+  case list.contains(data.prepositions, word) || list.contains(data.prepositions, clean) { True -> "hl-prep" False ->
+  case list.contains(data.conjunctions, word) || list.contains(data.conjunctions, clean) { True -> "hl-conj" False ->
+  case list.contains(data.articles, word) || list.contains(data.articles, clean) { True -> "hl-art" False ->
+  case list.contains(data.urls, word) || list.contains(data.urls, clean) { True -> "hl-url" False ->
+  case list.contains(data.numbers, word) || list.contains(data.numbers, clean) { True -> "hl-num" False ->
+  case list.contains(data.hashtags, word) || list.contains(data.hashtags, clean) { True -> "hl-tag" False ->
+  ""
+  }}}}}}}}}}
 }
