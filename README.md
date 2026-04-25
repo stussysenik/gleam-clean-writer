@@ -2,6 +2,8 @@
 
 > A minimal, distraction-free writing application rebuilt in **Gleam** targeting JavaScript. Inspired by the original [clean-writer](https://clean-writer.vercel.app) React/TypeScript app, but distilled to its essence with pure functional reactive programming.
 
+**🚀 Live Deploy:** [gleam-clean-writer-7jxt50dqo-senik.vercel.app](https://gleam-clean-writer-7jxt50dqo-senik.vercel.app)
+
 ![Screenshot](screenshot3.png)
 
 ---
