@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F15060">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Clean Writer">
+<link rel="manifest" href="/manifest.json">
+<title>Clean Writer</title>
+<style>
+  /* Theme variables — exact colors from original clean-writer */
+  .theme-classic{--bg:#FDFBF7;--fg:#333333;--accent:#F15060;--panel:#f0ece6;--cursor:#F15060;--selection:rgba(241,80,96,0.2);--strikethrough:#F15060}
+  .theme-blueprint{--bg:#0078BF;--fg:#FDFBF7;--accent:#FFE800;--panel:#0069a8;--cursor:#FFE800;--selection:rgba(255,232,0,0.3);--strikethrough:#FFFFFF}
+  .theme-midnight{--bg:#1a1a2e;--fg:#e8e8e8;--accent:#00d9ff;--panel:#16162a;--cursor:#00d9ff;--selection:rgba(0,217,255,0.2);--strikethrough:#ff79c6}
+  .theme-sepia{--bg:#f4ecd8;--fg:#5c4b37;--accent:#8b6914;--panel:#e8e0cc;--cursor:#8b6914;--selection:rgba(139,105,20,0.2);--strikethrough:#a65d3f}
+  .theme-paper{--bg:#FFFFFF;--fg:#1A1A1A;--accent:#2563EB;--panel:#f3f3f3;--cursor:#2563EB;--selection:rgba(37,99,235,0.2);--strikethrough:#DC2626}
+  .theme-terminal{--bg:#0C0C0C;--fg:#00FF00;--accent:#00FF00;--panel:#1a1a1a;--cursor:#00FF00;--selection:rgba(0,255,0,0.2);--strikethrough:#FF6600}
+  .theme-warmth{--bg:#FFF8F0;--fg:#4A3728;--accent:#D97706;--panel:#f0e8e0;--cursor:#D97706;--selection:rgba(217,119,6,0.2);--strikethrough:#DC2626}
+  .theme-ocean{--bg:#0F172A;--fg:#E2E8F0;--accent:#38BDF8;--panel:#1e293b;--cursor:#38BDF8;--selection:rgba(56,189,248,0.2);--strikethrough:#F472B6}
+  .theme-forest{--bg:#1A2F1A;--fg:#D4E5D4;--accent:#4ADE80;--panel:#243824;--cursor:#4ADE80;--selection:rgba(74,222,128,0.2);--strikethrough:#FCA5A5}
+  .theme-flexoki-light{--bg:#FFFCF0;--fg:#100F0F;--accent:#205EA6;--panel:#f0ece4;--cursor:#100F0F;--selection:rgba(32,94,166,0.2);--strikethrough:#AF3029}
+  .theme-flexoki-dark{--bg:#100F0F;--fg:#FFFCF0;--accent:#4385BE;--panel:#1c1c1c;--cursor:#FFFCF0;--selection:rgba(67,133,190,0.3);--strikethrough:#D14D41}
+  .theme-apple-music{--bg:#FFFFFF;--fg:#1D1D1F;--accent:#FC3C44;--panel:#f3f3f3;--cursor:#FC3C44;--selection:rgba(252,60,68,0.15);--strikethrough:#86868B}
+  .theme-spotify{--bg:#121212;--fg:#FFFFFF;--accent:#1DB954;--panel:#1e1e1e;--cursor:#1DB954;--selection:rgba(29,185,84,0.2);--strikethrough:#b91c1c}
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,sans-serif;transition:background .5s,color .5s}
+
+  #app{width:100%;height:100dvh;position:relative;overflow-x:hidden}
+
+  .app{width:100%;height:100%;display:flex;flex-direction:column;position:relative}
+
+  /* Sidebar overlay + panel */
+  .sidebar-overlay{position:fixed;inset:0;z-index:58;background:rgba(0,0,0,.25);backdrop-filter:blur(2px)}
+  .sidebar{position:fixed;left:0;top:0;bottom:0;width:280px;max-width:80vw;background:var(--panel);padding:21px;display:flex;flex-direction:column;gap:12px;box-shadow:4px 0 24px rgba(0,0,0,.1)}
+  .sidebar-head{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:.9rem}
+  .sidebar-close{width:28px;height:28px;border-radius:8px;border:none;background:transparent;color:var(--fg);font-size:1.2rem;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .sidebar-close:hover{background:rgba(128,128,128,.15)}
+  .doc-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;font-size:.85rem;cursor:pointer}
+  .doc-item:hover{background:rgba(128,128,128,.1)}
+  .doc-item.active{background:var(--fg);color:var(--bg)}
+  .doc-dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+
+  /* Bookmark trigger */
+  .bookmark{position:fixed;left:0;z-index:57;border:none;padding:0;margin:0;background:var(--accent);cursor:pointer;transition:transform 220ms cubic-bezier(.22,1,.36,1),opacity 200ms;transform-origin:left center;opacity:.88;clip-path:polygon(0 0,100% 0,calc(100% - 7px) 50%,100% 100%,0 100%);top:clamp(160px,24vh,220px);width:20px;height:58px;box-shadow:2px 2px 10px rgba(0,0,0,.12)}
+  .bookmark:hover{transform:translateX(3px);opacity:1}
+
+  /* Top bar with theme dots */
+  .top-bar{position:absolute;top:0;right:0;display:flex;align-items:center;justify-content:flex-end;padding:13px 21px;z-index:60;pointer-events:none;gap:12px}
+  .theme-dots{display:flex;align-items:center;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:min(400px,50vw)}
+  .dot{width:20px;height:20px;border-radius:50%;border:2px solid transparent;cursor:pointer;transition:transform .15s,box-shadow .15s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .dot:hover{transform:scale(1.15)}
+  .dot.active{box-shadow:0 0 0 2px var(--fg),0 1px 3px rgba(0,0,0,.3)}
+
+  /* Main area */
+  .main-area{flex:1;width:100%;position:relative;z-index:10;padding-top:80px;padding-bottom:80px;display:flex;justify-content:center}
+  .editor-container{width:100%;max-width:720px;height:100%;padding:0 24px;position:relative}
+
+  .editor{width:100%;height:100%;background:transparent;border:none;outline:none;font-family:inherit;font-size:var(--font-size, clamp(1rem,1.2vw + .5rem,1.25rem));line-height:1.7;color:var(--fg);resize:none;caret-color:var(--cursor)}
+  .editor::selection{background:var(--selection)}
+  .preview{width:100%;height:100%;font-family:inherit;font-size:var(--font-size, clamp(1rem,1.2vw + .5rem,1.25rem));line-height:1.7;color:var(--fg);overflow-y:auto}
+  .preview h1,.preview h2,.preview h3{font-weight:600;margin:.8rem 0 .4rem}
+  .preview p{margin:.4rem 0}
+
+  /* Focus mode dimming */
+  .focus-line .editor{opacity:.35}
+  .focus-line .editor:focus{opacity:1}
+  .focus-paragraph .editor{opacity:.35}
+  .focus-paragraph .editor:focus{opacity:1}
+  .focus-sentence .editor{opacity:.35}
+  .focus-sentence .editor:focus{opacity:1}
+
+  /* Right-side syntax panel */
+  .syntax-panel{position:fixed;right:21px;bottom:80px;z-index:50;width:min(320px,calc(100vw - 48px));max-height:calc(100dvh - 180px);overflow-y:auto;background:var(--panel);border-radius:16px;padding:16px;font-size:.85rem;line-height:1.5;box-shadow:0 4px 24px rgba(0,0,0,.08);transition:background .5s}
+  .panel-head{font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;opacity:.6;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid rgba(128,128,128,.2)}
+  .stat-row{display:flex;justify-content:space-between;padding:3px 0}
+  .token-block{margin-top:10px;padding-top:8px;border-top:1px solid rgba(128,128,128,.15);word-break:break-all}
+  .token-title{font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;opacity:.55;margin-bottom:4px}
+
+  /* Bottom toolbar */
+  .bottom-bar{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:center;z-index:50;pointer-events:none;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+  .actions{display:flex;gap:6px;pointer-events:auto;overflow-x:auto;padding:4px 8px;background:rgba(128,128,128,.08);border-radius:14px;backdrop-filter:blur(8px);max-width:100%;-ms-overflow-style:none;scrollbar-width:none}
+  .actions::-webkit-scrollbar{display:none}
+  .pill{border:none;background:transparent;color:var(--fg);padding:6px 14px;border-radius:10px;font-size:.8rem;font-weight:500;cursor:pointer;white-space:nowrap;opacity:.7;transition:opacity .15s,background .15s;min-height:32px;display:flex;align-items:center}
+  .pill:hover{opacity:1;background:rgba(128,128,128,.1)}
+  .pill.active{opacity:1;background:var(--fg);color:var(--bg)}
+
+  /* Noise texture overlay */
+  .app::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.15;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.15'/%3E%3C/svg%3E")}
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .syntax-panel{display:none}
+    .editor-container{max-width:100%}
+    .theme-dots{gap:6px}
+    .dot{width:16px;height:16px}
+  }
+</style>
+<div id="app"></div>
+<script type="module">
+// ============================================================
+// HOST — Stream-based event driver wiring Gleam to the DOM
+// ============================================================
+import { init, update, Type, SetMode, SetTheme, Strikethrough, CleanStrikethroughs, DeleteAll, LoadSample, ToggleSidebar, CycleFocusMode, ChangeFontSize, Select, Write, Preview, Classic, Blueprint, Midnight, Sepia, Paper, Terminal, Warmth, Ocean, Forest, FlexokiLight, FlexokiDark, AppleMusic, Spotify } from "./build/dev/javascript/clean_writer/state.mjs";
+import { view } from "./build/dev/javascript/clean_writer/view.mjs";
+
+// -- State ----------------------------------------------------
+let model = init();
+const app = document.getElementById("app");
+
+// -- Theme mapping --------------------------------------------
+const theme_map = {
+  "theme-classic": ()=>new Classic(),
+  "theme-blueprint": ()=>new Blueprint(),
+  "theme-midnight": ()=>new Midnight(),
+  "theme-sepia": ()=>new Sepia(),
+  "theme-paper": ()=>new Paper(),
+  "theme-terminal": ()=>new Terminal(),
+  "theme-warmth": ()=>new Warmth(),
+  "theme-ocean": ()=>new Ocean(),
+  "theme-forest": ()=>new Forest(),
+  "theme-flexoki-light": ()=>new FlexokiLight(),
+  "theme-flexoki-dark": ()=>new FlexokiDark(),
+  "theme-apple-music": ()=>new AppleMusic(),
+  "theme-spotify": ()=>new Spotify(),
+};
+
+function theme_class_name(t) {
+  const n = t.constructor.name;
+  return "theme-" + n.replace(/([A-Z])/g,"-$1").toLowerCase().replace(/^-/,"");
+}
+
+// -- Render ---------------------------------------------------
+function render() {
+  const active = document.activeElement?.id;
+  const ta = document.getElementById("editor");
+  const start = ta?.selectionStart, end = ta?.selectionEnd;
+  document.body.className = theme_class_name(model.theme);
+  document.documentElement.style.setProperty("--font-size", `clamp(${1 + model.font_size_offset * 0.05}rem, ${1.2 + model.font_size_offset * 0.05}vw + .5rem, ${1.25 + model.font_size_offset * 0.05}rem)`);
+  app.innerHTML = view(model);
+  const el = document.getElementById(active);
+  if (el) {
+    el.focus();
+    if (active === "editor" && start !== undefined) el.setSelectionRange(start, end);
+  }
+  bind();
+}
+
+// -- Event binding (re-bound after every render) --------------
+function bind() {
+  const ta = document.getElementById("editor");
+  if (ta) {
+    ta.addEventListener("input", e => {
+      const before = model.text;
+      model = update(model, new Type(e.target.value));
+      if (model.text !== before) localStorage.setItem("cw_text", model.text);
+      if (model.text !== e.target.value) e.target.value = model.text;
+      render();
+    });
+    ta.addEventListener("keyup", () => sync_selection(ta));
+    ta.addEventListener("mouseup", () => sync_selection(ta));
+    ta.addEventListener("touchend", () => sync_selection(ta));
+  }
+
+  document.querySelectorAll("[data-action]").forEach(b => {
+    b.addEventListener("click", e => {
+      const a = b.dataset.action;
+      if (a === "close-sidebar") {
+        // Only close if clicking overlay, not sidebar itself
+        if (e.target === b) { model = update(model, new ToggleSidebar()); render(); }
+        return;
+      }
+      e.stopPropagation();
+      handle_action(a);
+    });
+  });
+
+  // Stop sidebar clicks from bubbling to overlay
+  document.querySelectorAll("[data-stop-propagation]").forEach(el => {
+    el.addEventListener("click", e => e.stopPropagation());
+  });
+}
+
+function sync_selection(ta) {
+  const s = {
+    start: ta.selectionStart ?? 0,
+    end: ta.selectionEnd ?? 0,
+    text: ta.value.slice(ta.selectionStart ?? 0, ta.selectionEnd ?? 0),
+  };
+  model = update(model, new Select(s));
+}
+
+function handle_action(a) {
+  if (a === "mode-write") model = update(model, new SetMode(new Write()));
+  else if (a === "mode-preview") model = update(model, new SetMode(new Preview()));
+  else if (a === "strikethrough") model = update(model, new Strikethrough());
+  else if (a === "clean") model = update(model, new CleanStrikethroughs());
+  else if (a === "delete") model = update(model, new DeleteAll());
+  else if (a === "sample") model = update(model, new LoadSample());
+  else if (a === "focus") model = update(model, new CycleFocusMode());
+  else if (a === "toggle-sidebar") model = update(model, new ToggleSidebar());
+  else if (a === "font-minus") model = update(model, new ChangeFontSize(-2));
+  else if (a === "font-plus") model = update(model, new ChangeFontSize(2));
+  else if (a === "font-reset") model = update(model, new ChangeFontSize(-model.font_size_offset));
+  else if (a === "export") {
+    const blob = new Blob([model.text], {type:"text/markdown"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "clean-writer.md";
+    a.click();
+  }
+  else if (theme_map[a]) model = update(model, new SetTheme(theme_map[a]()));
+
+  localStorage.setItem("cw_theme", model.theme.constructor.name);
+  localStorage.setItem("cw_font_offset", model.font_size_offset);
+  render();
+}
+
+// -- Hydrate from localStorage --------------------------------
+const saved = localStorage.getItem("cw_text");
+if (saved) model = update(model, new Type(saved));
+const savedTheme = localStorage.getItem("cw_theme");
+if (savedTheme && theme_map["theme-" + savedTheme.toLowerCase()]) {
+  model = update(model, new SetTheme(theme_map["theme-" + savedTheme.toLowerCase()]()));
+}
+const savedFont = localStorage.getItem("cw_font_offset");
+if (savedFont !== null) model = update(model, new ChangeFontSize(parseInt(savedFont,10) - model.font_size_offset));
+
+// -- PWA Service Worker ---------------------------------------
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/service-worker.js').catch(()=>{});
+}
+
+render();
+</script>
